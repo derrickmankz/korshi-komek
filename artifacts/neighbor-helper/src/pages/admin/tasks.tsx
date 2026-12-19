@@ -161,7 +161,7 @@ export function AdminTasks() {
                           variant="outline"
                           className="text-xs text-amber-600 border-amber-200 bg-amber-50"
                         >
-                          Эскроу
+                          Безопасная
                         </Badge>
                       )}
                     </div>
@@ -222,8 +222,8 @@ export function AdminTasks() {
                                 Отменить задание?
                               </AlertDialogTitle>
                               <AlertDialogDescription>
-                                Задание «{task.title}» будет отменено. Эскроу
-                                при наличии будет разморожен.
+                                Задание «{task.title}» будет отменено. Учётная заморозка
+                                по безопасной сделке (если была) будет снята.
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>

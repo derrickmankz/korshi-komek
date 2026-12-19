@@ -195,7 +195,7 @@ export function AdminDashboard() {
                 icon: Coins,
               },
               {
-                label: "Эскроу-сделок завершено",
+                label: "Безопасных сделок завершено",
                 value: String(stats.totalEscrowTasks),
                 icon: CheckCircle2,
               },
