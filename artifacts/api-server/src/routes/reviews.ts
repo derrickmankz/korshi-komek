@@ -4,7 +4,7 @@ import { db, reviewsTable, tasksTable, usersTable } from "@workspace/db";
 import { CreateReviewBody } from "@workspace/api-zod";
 import { getActorId } from "../lib/currentUser";
 import { generateId } from "../lib/ids";
-import { serializeReview } from "../lib/serializers";
+import { serializeReview, viewerOf } from "../lib/serializers";
 import { notifyReview } from "../lib/telegram";
 
 const router: IRouter = Router();
@@ -66,7 +66,7 @@ router.post("/tasks/:id/reviews", async (req, res): Promise<void> => {
     comment: parsed.data.comment ?? "",
   });
 
-  res.status(201).json(serializeReview(row, from!, to!));
+  res.status(201).json(serializeReview(row, from!, to!, viewerOf(res)));
 });
 
 export default router;

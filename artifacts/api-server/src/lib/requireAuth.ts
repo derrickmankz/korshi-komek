@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { clearSessionCookie } from "./sessionCookie";
+import type { Viewer } from "./serializers";
 
 /**
  * Пускает только пользователей с валидной подписанной cookie, чей аккаунт
@@ -20,7 +21,7 @@ export async function requireAuth(
   }
 
   const [user] = await db
-    .select({ id: usersTable.id, blockedAt: usersTable.blockedAt, blockedReason: usersTable.blockedReason })
+    .select({ id: usersTable.id, isAdmin: usersTable.isAdmin, blockedAt: usersTable.blockedAt, blockedReason: usersTable.blockedReason })
     .from(usersTable)
     .where(eq(usersTable.id, uid));
 
@@ -37,5 +38,6 @@ export async function requireAuth(
     });
     return;
   }
+  res.locals["viewer"] = { id: user.id, isAdmin: user.isAdmin } satisfies Viewer;
   next();
 }

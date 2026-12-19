@@ -67,7 +67,7 @@ export function TaskDetail() {
 
   const acceptMut = useAcceptOffer({
     mutation: {
-      onSuccess: () => { toast.success("Отклик принят, средства заморожены"); invalidateAll(); },
+      onSuccess: () => { toast.success("Отклик принят, исполнитель назначен"); invalidateAll(); },
       onError: (e: unknown) => toast.error(`Ошибка: ${(e as Error).message}`),
     },
   });
@@ -116,12 +116,12 @@ export function TaskDetail() {
       </Link>
 
       <Card className="p-6 sm:p-8 mb-5">
-        <div className="flex items-start gap-4 mb-4">
-          <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+        <div className="flex flex-col sm:flex-row items-start gap-3 sm:gap-4 mb-4">
+          <div className="hidden sm:flex h-14 w-14 rounded-2xl bg-primary/10 text-primary items-center justify-center shrink-0">
             <CategoryIcon category={task.category} className="h-7 w-7" />
           </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1">
+          <div className="flex-1 min-w-0 w-full order-2 sm:order-none">
+            <div className="flex flex-wrap items-center gap-2 mb-2">
               <Badge variant="outline" className={cn(statusBadgeClass[task.status])}>
                 {statusLabels[task.status]}
               </Badge>
@@ -133,12 +133,12 @@ export function TaskDetail() {
                 </Badge>
               )}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold leading-tight mb-3">{task.title}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold leading-tight mb-3 break-words">{task.title}</h1>
             <p className="text-muted-foreground whitespace-pre-wrap">{task.description}</p>
           </div>
-          <div className="text-right shrink-0">
-            <div className="text-3xl font-bold text-primary">{formatTenge(task.priceTenge)}</div>
-            <div className="text-xs text-muted-foreground mt-1">базовая цена</div>
+          <div className="sm:text-right shrink-0 order-1 sm:order-none flex items-baseline gap-2 sm:block">
+            <div className="text-3xl font-bold text-primary whitespace-nowrap">{formatTenge(task.priceTenge)}</div>
+            <div className="text-xs text-muted-foreground sm:mt-1">базовая цена</div>
           </div>
         </div>
 

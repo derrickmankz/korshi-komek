@@ -320,7 +320,7 @@ export function AdminUserDetail() {
                 <p className="text-lg font-semibold">{formatTenge(user.walletBalanceTenge)}</p>
               </div>
               <div className="rounded-lg bg-muted/40 p-3">
-                <p className="text-xs text-muted-foreground">Заморожено в сделках</p>
+                <p className="text-xs text-muted-foreground">В активных сделках</p>
                 <p className="text-lg font-semibold">{formatTenge(user.walletHeldTenge)}</p>
               </div>
             </div>

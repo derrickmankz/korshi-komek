@@ -4,9 +4,9 @@ import { formatTenge } from "@/lib/labels";
 
 const escrowStatusLabels: Record<string, string> = {
   none: "Ожидание исполнителя",
-  held: "Деньги заморожены",
-  released: "Деньги переведены исполнителю",
-  refunded: "Деньги возвращены",
+  held: "Сделка в работе, оплата — после выполнения",
+  released: "Работа принята, оплата подтверждена",
+  refunded: "Сделка отменена",
 };
 
 interface EscrowPanelProps {
@@ -25,7 +25,7 @@ export function EscrowPanel({ escrow, priceTenge }: EscrowPanelProps) {
               Без безопасной сделки
             </h4>
             <p className="text-sm text-amber-900/80 dark:text-amber-100/80">
-              Расчёт напрямую между соседями. Платформа не удерживает деньги и не учитывает рейтинг по этой сделке.
+              Расчёт напрямую между соседями, без учёта на платформе. Рейтинг по такой сделке не считается.
             </p>
           </div>
         </div>
@@ -55,7 +55,7 @@ export function EscrowPanel({ escrow, priceTenge }: EscrowPanelProps) {
         </div>
         <div className="flex items-center justify-between">
           <span className="text-muted-foreground">
-            Комиссия платформы ({escrow.commissionPercent}%)
+            Расчётная комиссия ({escrow.commissionPercent}%)
           </span>
           <span className="font-medium">−{formatTenge(commission)}</span>
         </div>

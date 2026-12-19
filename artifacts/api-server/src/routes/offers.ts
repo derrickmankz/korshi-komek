@@ -12,6 +12,8 @@ import { getActorId } from "../lib/currentUser";
 import { generateId } from "../lib/ids";
 import {
   serializeOffer,
+  viewerOf,
+  visibleOffers,
   serializeTask,
   serializeEscrow,
 } from "../lib/serializers";
@@ -37,8 +39,14 @@ router.get("/tasks/:id/offers", async (req, res): Promise<void> => {
     .from(offersTable)
     .where(eq(offersTable.taskId, id))
     .orderBy(desc(offersTable.createdAt));
-  const userMap = await loadUserMap(offerRows.map((o) => o.executorId));
-  res.json(offerRows.map((o) => serializeOffer(o, userMap.get(o.executorId)!)));
+  const [task] = await db.select().from(tasksTable).where(eq(tasksTable.id, id));
+  if (!task) {
+    res.status(404).json({ error: "Task not found" });
+    return;
+  }
+  const shown = visibleOffers(offerRows, task.ownerId, viewerOf(res));
+  const userMap = await loadUserMap(shown.map((o) => o.executorId));
+  res.json(shown.map((o) => serializeOffer(o, userMap.get(o.executorId)!, viewerOf(res))));
 });
 
 router.post("/tasks/:id/offers", async (req, res): Promise<void> => {
@@ -85,7 +93,7 @@ router.post("/tasks/:id/offers", async (req, res): Promise<void> => {
     executorName: executor?.name ?? "Сосед",
     priceTenge: row.priceTenge,
   });
-  res.status(201).json(serializeOffer(row, executor!));
+  res.status(201).json(serializeOffer(row, executor!, viewerOf(res)));
 });
 
 router.post("/tasks/:id/accept", async (req, res): Promise<void> => {
@@ -131,9 +139,10 @@ router.post("/tasks/:id/accept", async (req, res): Promise<void> => {
       userMap.get(updated.ownerId)!,
       updated.executorId ? userMap.get(updated.executorId) ?? null : null,
       offerRows.length,
+      viewerOf(res),
     ),
-    offers: offerRows.map((o) =>
-      serializeOffer(o, userMap.get(o.executorId)!),
+    offers: visibleOffers(offerRows, updated.ownerId, viewerOf(res)).map((o) =>
+      serializeOffer(o, userMap.get(o.executorId)!, viewerOf(res)),
     ),
     escrow: serializeEscrow(updated),
   });

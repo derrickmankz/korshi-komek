@@ -15,6 +15,9 @@ import { generateId } from "../lib/ids";
 import {
   serializeTask,
   serializeOffer,
+  viewerOf,
+  visibleOffers,
+  type Viewer,
   serializeEscrow,
 } from "../lib/serializers";
 import {
@@ -63,7 +66,7 @@ async function attachOfferCounts(
   return new Map(counts.map((c) => [c.taskId, Number(c.count)] as const));
 }
 
-async function serializeTaskList(rows: TaskRow[]) {
+async function serializeTaskList(rows: TaskRow[], viewer?: Viewer) {
   const userIds: string[] = [];
   for (const t of rows) {
     userIds.push(t.ownerId);
@@ -77,6 +80,7 @@ async function serializeTaskList(rows: TaskRow[]) {
       userMap.get(t.ownerId)!,
       t.executorId ? userMap.get(t.executorId) ?? null : null,
       offerCounts.get(t.id) ?? 0,
+      viewer,
     ),
   );
 }
@@ -117,7 +121,7 @@ router.get("/tasks", async (req, res): Promise<void> => {
     .orderBy(desc(tasksTable.createdAt))
     .limit(100);
 
-  res.json(await serializeTaskList(rows));
+  res.json(await serializeTaskList(rows, viewerOf(res)));
 });
 
 router.post("/tasks", async (req, res): Promise<void> => {
@@ -169,7 +173,7 @@ router.post("/tasks", async (req, res): Promise<void> => {
     userName: owner?.name ?? null,
   });
 
-  res.status(201).json(serializeTask(row, owner!, null, 0));
+  res.status(201).json(serializeTask(row, owner!, null, 0, viewerOf(res)));
 });
 
 router.get("/tasks/:id", async (req, res): Promise<void> => {
@@ -192,12 +196,13 @@ router.get("/tasks/:id", async (req, res): Promise<void> => {
 
   const owner = userMap.get(task.ownerId)!;
   const executor = task.executorId ? userMap.get(task.executorId) ?? null : null;
-  const offers = offerRows.map((o) =>
-    serializeOffer(o, userMap.get(o.executorId)!),
+  const viewer = viewerOf(res);
+  const offers = visibleOffers(offerRows, task.ownerId, viewer).map((o) =>
+    serializeOffer(o, userMap.get(o.executorId)!, viewer),
   );
 
   res.json({
-    task: serializeTask(task, owner, executor, offerRows.length),
+    task: serializeTask(task, owner, executor, offerRows.length, viewer),
     offers,
     escrow: serializeEscrow(task),
   });
@@ -209,7 +214,7 @@ router.get("/my/tasks", async (req, res): Promise<void> => {
     .from(tasksTable)
     .where(eq(tasksTable.ownerId, getActorId(req)))
     .orderBy(desc(tasksTable.createdAt));
-  res.json(await serializeTaskList(rows));
+  res.json(await serializeTaskList(rows, viewerOf(res)));
 });
 
 router.get("/my/jobs", async (req, res): Promise<void> => {
@@ -218,10 +223,10 @@ router.get("/my/jobs", async (req, res): Promise<void> => {
     .from(tasksTable)
     .where(eq(tasksTable.executorId, getActorId(req)))
     .orderBy(desc(tasksTable.createdAt));
-  res.json(await serializeTaskList(rows));
+  res.json(await serializeTaskList(rows, viewerOf(res)));
 });
 
-async function loadTaskBundle(id: string) {
+async function loadTaskBundle(id: string, viewer?: Viewer) {
   const [updated] = await db
     .select()
     .from(tasksTable)
@@ -240,9 +245,10 @@ async function loadTaskBundle(id: string) {
       userMap.get(updated.ownerId)!,
       updated.executorId ? userMap.get(updated.executorId) ?? null : null,
       offerRows.length,
+      viewer,
     ),
-    offers: offerRows.map((o) =>
-      serializeOffer(o, userMap.get(o.executorId)!),
+    offers: visibleOffers(offerRows, updated.ownerId, viewer).map((o) =>
+      serializeOffer(o, userMap.get(o.executorId)!, viewer),
     ),
     escrow: serializeEscrow(updated),
   };
@@ -264,7 +270,7 @@ router.post("/tasks/:id/ready", async (req, res): Promise<void> => {
       priceTenge: result.data.priceTenge,
     });
   }
-  res.json(await loadTaskBundle(id));
+  res.json(await loadTaskBundle(id, viewerOf(res)));
 });
 
 router.post("/tasks/:id/complete", async (req, res): Promise<void> => {
@@ -281,7 +287,7 @@ router.post("/tasks/:id/complete", async (req, res): Promise<void> => {
     executorPhone: result.data.executorPhone,
     paymentAmount: result.data.paymentAmount,
   });
-  res.json(await loadTaskBundle(id));
+  res.json(await loadTaskBundle(id, viewerOf(res)));
 });
 
 router.post("/tasks/:id/confirm-payment", async (req, res): Promise<void> => {
@@ -297,7 +303,7 @@ router.post("/tasks/:id/confirm-payment", async (req, res): Promise<void> => {
     taskTitle: result.data.taskTitle,
     payoutTenge: result.data.paymentAmount,
   });
-  res.json(await loadTaskBundle(id));
+  res.json(await loadTaskBundle(id, viewerOf(res)));
 });
 
 router.post("/tasks/:id/cancel", async (req, res): Promise<void> => {
@@ -312,7 +318,7 @@ router.post("/tasks/:id/cancel", async (req, res): Promise<void> => {
     taskId: id,
     taskTitle: result.data.taskTitle,
   });
-  res.json(await loadTaskBundle(id));
+  res.json(await loadTaskBundle(id, viewerOf(res)));
 });
 
 export default router;

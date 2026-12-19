@@ -7,7 +7,7 @@ import {
   activityTable,
 } from "@workspace/db";
 import { COMMISSION_PERCENT } from "../lib/currentUser";
-import { serializeUser, serializeActivity } from "../lib/serializers";
+import { serializeUser, serializeActivity, viewerOf } from "../lib/serializers";
 
 const router: IRouter = Router();
 
@@ -87,7 +87,7 @@ router.get("/dashboard/top-helpers", async (_req, res): Promise<void> => {
       desc(usersTable.reviewCount),
     )
     .limit(8);
-  res.json(rows.map(serializeUser));
+  res.json(rows.map((u) => serializeUser(u, viewerOf(res))));
 });
 
 export default router;

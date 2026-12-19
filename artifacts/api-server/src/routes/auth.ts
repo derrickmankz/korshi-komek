@@ -164,7 +164,7 @@ router.get("/auth/verify-email", async (req, res): Promise<void> => {
   if (target) {
     res.redirect(target);
   } else {
-    res.json({ message: "Email подтверждён", user: serializeUser(verifiedUser!) });
+    res.json({ message: "Email подтверждён", user: serializeUser(verifiedUser!, { id: verifiedUser!.id, isAdmin: verifiedUser!.isAdmin }) });
   }
 });
 
@@ -247,7 +247,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     .set({ lastLoginAt: new Date() })
     .where(eq(usersTable.id, candidate.id));
   setSessionCookie(res, candidate.id);
-  res.json(serializeUser(candidate));
+  res.json(serializeUser(candidate, { id: candidate.id, isAdmin: candidate.isAdmin }));
 });
 
 router.get("/auth/config", (_req, res): void => {
@@ -268,7 +268,7 @@ router.post("/auth/demo", async (_req, res): Promise<void> => {
     return;
   }
   setSessionCookie(res, user.id);
-  res.json(serializeUser(user));
+  res.json(serializeUser(user, { id: user.id, isAdmin: user.isAdmin }));
 });
 
 router.post("/auth/logout", async (_req, res): Promise<void> => {

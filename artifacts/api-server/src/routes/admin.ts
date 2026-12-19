@@ -11,9 +11,9 @@ import {
 } from "@workspace/db";
 import { getActorId } from "../lib/currentUser";
 import {
-  serializeUser,
   serializeAdminUser,
   serializeTask,
+  viewerOf,
   serializeWalletTx,
 } from "../lib/serializers";
 import { generateId } from "../lib/ids";
@@ -91,7 +91,7 @@ router.post("/admin/wallet/credit", async (req, res): Promise<void> => {
   );
 
   const [updated] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
-  res.json(serializeUser(updated!));
+  res.json(serializeAdminUser(updated!));
 });
 
 router.get("/admin/stats", async (_req, res): Promise<void> => {
@@ -591,7 +591,7 @@ router.get("/admin/tasks", async (req, res): Promise<void> => {
     const owner = userMap.get(t.ownerId);
     const executor = t.executorId ? userMap.get(t.executorId) ?? null : null;
     if (!owner) return null;
-    return serializeTask(t, owner, executor ?? null, 0);
+    return serializeTask(t, owner, executor ?? null, 0, viewerOf(res));
   }).filter(Boolean);
 
   res.json(serialized);

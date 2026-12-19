@@ -37,17 +37,17 @@ export function Wallet() {
           </div>
           <div className="text-3xl font-bold">{formatTenge(data.balanceTenge)}</div>
           <p className="text-xs text-muted-foreground mt-2">
-            Можно использовать для оплаты новых заданий или вывести.
+            Учётный баланс вашего кошелька на платформе.
           </p>
         </Card>
         <Card className="p-6 bg-secondary/5 border-secondary/20">
           <div className="flex items-center gap-2 text-sm text-muted-foreground mb-2">
             <ShieldCheck className="h-4 w-4 text-secondary" />
-            Заморожено в сделках
+            В активных сделках
           </div>
           <div className="text-3xl font-bold">{formatTenge(data.heldTenge)}</div>
           <p className="text-xs text-muted-foreground mt-2">
-            Перейдут исполнителю, когда вы подтвердите выполнение.
+            Сумма сделок, по которым вы ещё не подтвердили выполнение и оплату.
           </p>
         </Card>
       </div>

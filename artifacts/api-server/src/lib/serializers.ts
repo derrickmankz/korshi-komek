@@ -8,7 +8,19 @@ import type {
 } from "@workspace/db";
 import { COMMISSION_PERCENT } from "./currentUser";
 
-export function serializeUser(u: User) {
+/** Кто смотрит. Личные данные (email, телефон, адрес, баланс) видны только владельцу и админу. */
+export type Viewer = { id: string; isAdmin: boolean };
+
+export function viewerOf(res: { locals: Record<string, unknown> }): Viewer | undefined {
+  return res.locals["viewer"] as Viewer | undefined;
+}
+
+function canSeePrivate(u: User, viewer?: Viewer): boolean {
+  return Boolean(viewer && (viewer.isAdmin || viewer.id === u.id));
+}
+
+export function serializeUser(u: User, viewer?: Viewer) {
+  const priv = canSeePrivate(u, viewer);
   const rating =
     u.reviewCount > 0
       ? Math.round((u.ratingSum / u.reviewCount) * 10) / 10
@@ -17,9 +29,9 @@ export function serializeUser(u: User) {
     id: u.id,
     name: u.name,
     username: u.username ?? null,
-    email: u.email ?? null,
-    phone: u.phone ?? null,
-    addressLine: u.addressLine ?? null,
+    email: priv ? (u.email ?? null) : null,
+    phone: priv ? (u.phone ?? null) : null,
+    addressLine: priv ? (u.addressLine ?? null) : null,
     avatarUrl: u.avatarUrl ?? null,
     bio: u.bio ?? null,
     rating,
@@ -29,13 +41,13 @@ export function serializeUser(u: User) {
     district: u.district ?? null,
     isAdmin: u.isAdmin,
     joinedAt: u.joinedAt.toISOString(),
-    walletBalanceTenge: u.walletBalanceTenge,
+    walletBalanceTenge: priv ? u.walletBalanceTenge : 0,
   };
 }
 
 export function serializeAdminUser(u: User) {
   return {
-    ...serializeUser(u),
+    ...serializeUser(u, { id: u.id, isAdmin: true }),
     walletHeldTenge: u.walletHeldTenge,
     blockedAt: u.blockedAt ? u.blockedAt.toISOString() : null,
     blockedReason: u.blockedReason ?? null,
@@ -50,9 +62,14 @@ export function serializeTask(
   owner: User,
   executor: User | null,
   offerCount: number,
+  viewer?: Viewer,
 ) {
+  // Номер для перевода и сумма нужны только заказчику (и админу); исполнитель видит свой номер сам.
+  const isOwnerView = Boolean(viewer && (viewer.isAdmin || viewer.id === t.ownerId));
   const paymentPhone =
-    t.status === "awaiting_payment" && executor?.phone ? executor.phone : null;
+    isOwnerView && t.status === "awaiting_payment" && executor?.phone
+      ? executor.phone
+      : null;
   const paymentAmount =
     t.status === "awaiting_payment"
       ? (t.escrowAmountTenge ?? t.priceTenge)
@@ -72,8 +89,8 @@ export function serializeTask(
     latitude: t.latitude,
     longitude: t.longitude,
     deadline: t.deadline ? t.deadline.toISOString() : null,
-    owner: serializeUser(owner),
-    executor: executor ? serializeUser(executor) : null,
+    owner: serializeUser(owner, viewer),
+    executor: executor ? serializeUser(executor, viewer) : null,
     offerCount,
     createdAt: t.createdAt.toISOString(),
     paymentPhone,
@@ -81,11 +98,17 @@ export function serializeTask(
   };
 }
 
-export function serializeOffer(o: OfferRow, executor: User) {
+/** Заказчик и админ видят все отклики; остальные — только свои. */
+export function visibleOffers(rows: OfferRow[], ownerId: string, viewer?: Viewer): OfferRow[] {
+  if (viewer && (viewer.isAdmin || viewer.id === ownerId)) return rows;
+  return rows.filter((o) => viewer && o.executorId === viewer.id);
+}
+
+export function serializeOffer(o: OfferRow, executor: User, viewer?: Viewer) {
   return {
     id: o.id,
     taskId: o.taskId,
-    executor: serializeUser(executor),
+    executor: serializeUser(executor, viewer),
     priceTenge: o.priceTenge,
     message: o.message,
     status: o.status,
@@ -93,12 +116,12 @@ export function serializeOffer(o: OfferRow, executor: User) {
   };
 }
 
-export function serializeReview(r: ReviewRow, fromUser: User, toUser: User) {
+export function serializeReview(r: ReviewRow, fromUser: User, toUser: User, viewer?: Viewer) {
   return {
     id: r.id,
     taskId: r.taskId,
-    fromUser: serializeUser(fromUser),
-    toUser: serializeUser(toUser),
+    fromUser: serializeUser(fromUser, viewer),
+    toUser: serializeUser(toUser, viewer),
     rating: r.rating,
     comment: r.comment,
     createdAt: r.createdAt.toISOString(),

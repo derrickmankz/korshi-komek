@@ -365,8 +365,8 @@ export function Home() {
                 <div className="text-sm">
                   <div className="font-medium mb-1">Безопасная сделка</div>
                   <p className="text-muted-foreground">
-                    Сейчас на платформе заморожено {formatTenge(summary.totalEscrowHeldTenge)}.
-                    Комиссия {summary.commissionPercent}% удерживается только при выплате — это плата за защиту обеих сторон.
+                    Сейчас в работе безопасных сделок на {formatTenge(summary.totalEscrowHeldTenge)}.
+                    Оплата идёт напрямую исполнителю, платформа следит за этапами. Расчётная комиссия — {summary.commissionPercent}%.
                   </p>
                 </div>
               </div>

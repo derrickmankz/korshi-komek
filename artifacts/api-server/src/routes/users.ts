@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, desc } from "drizzle-orm";
 import { db, usersTable, reviewsTable } from "@workspace/db";
 import { getActorId } from "../lib/currentUser";
-import { serializeUser, serializeReview } from "../lib/serializers";
+import { serializeUser, serializeReview, viewerOf } from "../lib/serializers";
 import {
   BOT_USERNAME,
   generateLinkToken,
@@ -21,7 +21,7 @@ router.get("/me", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Current user not found" });
     return;
   }
-  res.json(serializeUser(user));
+  res.json(serializeUser(user, viewerOf(res)));
 });
 
 function telegramStatus(user: {
@@ -84,7 +84,7 @@ router.patch("/me", async (req, res): Promise<void> => {
     res.status(404).json({ error: "User not found" });
     return;
   }
-  res.json(serializeUser(user));
+  res.json(serializeUser(user, viewerOf(res)));
 });
 
 router.get("/me/telegram", async (req, res): Promise<void> => {
@@ -162,10 +162,10 @@ router.get("/users/:id", async (req, res): Promise<void> => {
   userMap.set(user.id, user);
 
   const recentReviews = reviewRows.map((r) =>
-    serializeReview(r, userMap.get(r.fromUserId)!, userMap.get(r.toUserId)!),
+    serializeReview(r, userMap.get(r.fromUserId)!, userMap.get(r.toUserId)!, viewerOf(res)),
   );
 
-  res.json({ user: serializeUser(user), recentReviews });
+  res.json({ user: serializeUser(user, viewerOf(res)), recentReviews });
 });
 
 export default router;
