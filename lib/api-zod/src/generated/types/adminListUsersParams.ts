@@ -5,7 +5,18 @@
  * Соседский помощник API
  * OpenAPI spec version: 0.1.0
  */
+import type { AdminListUsersFilter } from "./adminListUsersFilter";
 
 export type AdminListUsersParams = {
   search?: string;
+  filter?: AdminListUsersFilter;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * @minimum 0
+   */
+  offset?: number;
 };

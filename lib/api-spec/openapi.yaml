@@ -104,6 +104,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/User"
 
+  /auth/config:
+    get:
+      operationId: getAuthConfig
+      tags: [auth]
+      summary: Публичные настройки входа (доступен ли демо-вход)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthConfig"
+
   /auth/demo:
     post:
       operationId: authDemo
@@ -587,11 +600,43 @@ paths:
     get:
       operationId: adminListUsers
       tags: [admin]
-      summary: Список всех пользователей (только для администраторов)
+      summary: Список пользователей с поиском, фильтром и пагинацией (только для администраторов)
       parameters:
         - name: search
           in: query
           required: false
+          schema: { type: string }
+        - name: filter
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [all, admin, blocked, unverified]
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100 }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserList"
+
+  /admin/users/{id}:
+    get:
+      operationId: adminGetUser
+      tags: [admin]
+      summary: Карточка пользователя для администратора
+      parameters:
+        - name: id
+          in: path
+          required: true
           schema: { type: string }
       responses:
         "200":
@@ -599,11 +644,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/User"
-
-  /admin/users/{id}:
+                $ref: "#/components/schemas/AdminUserDetail"
     delete:
       operationId: adminDeleteUser
       tags: [admin]
@@ -626,7 +667,7 @@ paths:
     patch:
       operationId: adminUpdateUser
       tags: [admin]
-      summary: Обновить пользователя (имя, isAdmin)
+      summary: Обновить пользователя
       parameters:
         - name: id
           in: path
@@ -644,7 +685,103 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/User"
+                $ref: "#/components/schemas/AdminUser"
+
+  /admin/users/{id}/block:
+    post:
+      operationId: adminBlockUser
+      tags: [admin]
+      summary: Заблокировать пользователя
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminBlockUserInput"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+
+  /admin/users/{id}/unblock:
+    post:
+      operationId: adminUnblockUser
+      tags: [admin]
+      summary: Разблокировать пользователя
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+
+  /admin/users/{id}/verify-email:
+    post:
+      operationId: adminVerifyUserEmail
+      tags: [admin]
+      summary: Подтвердить email пользователя вручную
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+
+  /admin/users/{id}/resend-verification:
+    post:
+      operationId: adminResendUserVerification
+      tags: [admin]
+      summary: Отправить пользователю письмо подтверждения ещё раз
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+
+  /admin/users/{id}/unlink-telegram:
+    post:
+      operationId: adminUnlinkUserTelegram
+      tags: [admin]
+      summary: Отвязать Telegram от аккаунта пользователя
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
 
   /admin/tasks:
     get:
@@ -846,6 +983,91 @@ components:
       required: [message]
       properties:
         message: { type: string }
+
+    AuthConfig:
+      type: object
+      required: [demoLoginEnabled]
+      properties:
+        demoLoginEnabled: { type: boolean }
+
+    AdminUser:
+      allOf:
+        - $ref: "#/components/schemas/User"
+        - type: object
+          required: [walletHeldTenge, blockedAt, blockedReason, emailVerified, telegramLinked, lastLoginAt]
+          properties:
+            walletHeldTenge: { type: integer }
+            blockedAt: { type: string, format: date-time, nullable: true }
+            blockedReason: { type: string, nullable: true }
+            emailVerified: { type: boolean }
+            telegramLinked: { type: boolean }
+            lastLoginAt: { type: string, format: date-time, nullable: true }
+
+    AdminUserList:
+      type: object
+      required: [items, total, counts]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminUser"
+        total: { type: integer, description: "Всего по текущему фильтру" }
+        counts:
+          type: object
+          required: [all, admin, blocked, unverified]
+          properties:
+            all: { type: integer }
+            admin: { type: integer }
+            blocked: { type: integer }
+            unverified: { type: integer }
+
+    AdminBlockUserInput:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 300 }
+
+    AdminUserDetail:
+      type: object
+      required: [user, stats, recentTransactions, recentTasks, actions]
+      properties:
+        user:
+          $ref: "#/components/schemas/AdminUser"
+        stats:
+          type: object
+          required: [tasksOwned, tasksExecuted, offersMade, reviewsReceived]
+          properties:
+            tasksOwned: { type: integer }
+            tasksExecuted: { type: integer }
+            offersMade: { type: integer }
+            reviewsReceived: { type: integer }
+        recentTransactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WalletTransaction"
+        recentTasks:
+          type: array
+          items:
+            type: object
+            required: [id, title, status, priceTenge, role, createdAt]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              status: { type: string }
+              priceTenge: { type: integer }
+              role: { type: string, enum: [owner, executor] }
+              createdAt: { type: string, format: date-time }
+        actions:
+          type: array
+          items:
+            type: object
+            required: [id, kind, adminId, adminName, createdAt]
+            properties:
+              id: { type: string }
+              kind: { type: string }
+              details: { type: string, nullable: true }
+              adminId: { type: string }
+              adminName: { type: string }
+              createdAt: { type: string, format: date-time }
 
     AdminUpdateUserInput:
       type: object
@@ -1085,7 +1307,7 @@ components:
         id: { type: string }
         kind:
           type: string
-          enum: [deposit, hold, release, refund, commission, payout]
+          enum: [deposit, hold, release, refund, commission, payout, manual_credit]
         amountTenge: { type: integer }
         taskId: { type: string, nullable: true }
         description: { type: string }

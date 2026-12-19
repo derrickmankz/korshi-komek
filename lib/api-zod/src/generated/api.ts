@@ -85,6 +85,13 @@ export const AuthLoginResponse = zod.object({
 });
 
 /**
+ * @summary Публичные настройки входа (доступен ли демо-вход)
+ */
+export const GetAuthConfigResponse = zod.object({
+  demoLoginEnabled: zod.boolean(),
+});
+
+/**
  * @summary Войти как демо-пользователь
  */
 export const AuthDemoResponse = zod.object({
@@ -1788,6 +1795,7 @@ export const GetWalletResponse = zod.object({
         "refund",
         "commission",
         "payout",
+        "manual_credit",
       ]),
       amountTenge: zod.number(),
       taskId: zod.string().nullish(),
@@ -1849,34 +1857,150 @@ export const GetRecentActivityResponse = zod.array(
 );
 
 /**
- * @summary Список всех пользователей (только для администраторов)
+ * @summary Список пользователей с поиском, фильтром и пагинацией (только для администраторов)
  */
+export const adminListUsersQueryLimitMax = 100;
+
+export const adminListUsersQueryOffsetMin = 0;
+
 export const AdminListUsersQueryParams = zod.object({
   search: zod.coerce.string().optional(),
+  filter: zod.enum(["all", "admin", "blocked", "unverified"]).optional(),
+  limit: zod.coerce.number().min(1).max(adminListUsersQueryLimitMax).optional(),
+  offset: zod.coerce.number().min(adminListUsersQueryOffsetMin).optional(),
 });
 
-export const AdminListUsersResponseItem = zod.object({
-  id: zod.string(),
-  name: zod.string(),
-  username: zod.string().nullish(),
-  email: zod.string().nullish(),
-  phone: zod.string().nullish(),
-  addressLine: zod.string().nullish(),
-  avatarUrl: zod.string().nullish(),
-  bio: zod.string().nullish(),
-  rating: zod.number().describe("Средний рейтинг 0..5"),
-  reviewCount: zod.number(),
-  completedJobs: zod.number(),
-  city: zod
-    .string()
-    .nullish()
-    .describe("Город из списка или город, указанный пользователем вручную"),
-  district: zod.string().nullish(),
-  isAdmin: zod.boolean(),
-  joinedAt: zod.coerce.date(),
-  walletBalanceTenge: zod.number().describe("Баланс кошелька в тенге"),
+export const AdminListUsersResponse = zod.object({
+  items: zod.array(
+    zod
+      .object({
+        id: zod.string(),
+        name: zod.string(),
+        username: zod.string().nullish(),
+        email: zod.string().nullish(),
+        phone: zod.string().nullish(),
+        addressLine: zod.string().nullish(),
+        avatarUrl: zod.string().nullish(),
+        bio: zod.string().nullish(),
+        rating: zod.number().describe("Средний рейтинг 0..5"),
+        reviewCount: zod.number(),
+        completedJobs: zod.number(),
+        city: zod
+          .string()
+          .nullish()
+          .describe(
+            "Город из списка или город, указанный пользователем вручную",
+          ),
+        district: zod.string().nullish(),
+        isAdmin: zod.boolean(),
+        joinedAt: zod.coerce.date(),
+        walletBalanceTenge: zod.number().describe("Баланс кошелька в тенге"),
+      })
+      .and(
+        zod.object({
+          walletHeldTenge: zod.number(),
+          blockedAt: zod.coerce.date().nullable(),
+          blockedReason: zod.string().nullable(),
+          emailVerified: zod.boolean(),
+          telegramLinked: zod.boolean(),
+          lastLoginAt: zod.coerce.date().nullable(),
+        }),
+      ),
+  ),
+  total: zod.number().describe("Всего по текущему фильтру"),
+  counts: zod.object({
+    all: zod.number(),
+    admin: zod.number(),
+    blocked: zod.number(),
+    unverified: zod.number(),
+  }),
 });
-export const AdminListUsersResponse = zod.array(AdminListUsersResponseItem);
+
+/**
+ * @summary Карточка пользователя для администратора
+ */
+export const AdminGetUserParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const AdminGetUserResponse = zod.object({
+  user: zod
+    .object({
+      id: zod.string(),
+      name: zod.string(),
+      username: zod.string().nullish(),
+      email: zod.string().nullish(),
+      phone: zod.string().nullish(),
+      addressLine: zod.string().nullish(),
+      avatarUrl: zod.string().nullish(),
+      bio: zod.string().nullish(),
+      rating: zod.number().describe("Средний рейтинг 0..5"),
+      reviewCount: zod.number(),
+      completedJobs: zod.number(),
+      city: zod
+        .string()
+        .nullish()
+        .describe("Город из списка или город, указанный пользователем вручную"),
+      district: zod.string().nullish(),
+      isAdmin: zod.boolean(),
+      joinedAt: zod.coerce.date(),
+      walletBalanceTenge: zod.number().describe("Баланс кошелька в тенге"),
+    })
+    .and(
+      zod.object({
+        walletHeldTenge: zod.number(),
+        blockedAt: zod.coerce.date().nullable(),
+        blockedReason: zod.string().nullable(),
+        emailVerified: zod.boolean(),
+        telegramLinked: zod.boolean(),
+        lastLoginAt: zod.coerce.date().nullable(),
+      }),
+    ),
+  stats: zod.object({
+    tasksOwned: zod.number(),
+    tasksExecuted: zod.number(),
+    offersMade: zod.number(),
+    reviewsReceived: zod.number(),
+  }),
+  recentTransactions: zod.array(
+    zod.object({
+      id: zod.string(),
+      kind: zod.enum([
+        "deposit",
+        "hold",
+        "release",
+        "refund",
+        "commission",
+        "payout",
+        "manual_credit",
+      ]),
+      amountTenge: zod.number(),
+      taskId: zod.string().nullish(),
+      description: zod.string(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  recentTasks: zod.array(
+    zod.object({
+      id: zod.string(),
+      title: zod.string(),
+      status: zod.string(),
+      priceTenge: zod.number(),
+      role: zod.enum(["owner", "executor"]),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  actions: zod.array(
+    zod.object({
+      id: zod.string(),
+      kind: zod.string(),
+      details: zod.string().nullish(),
+      adminId: zod.string(),
+      adminName: zod.string(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
 
 /**
  * @summary Удалить пользователя
@@ -1890,7 +2014,7 @@ export const AdminDeleteUserResponse = zod.object({
 });
 
 /**
- * @summary Обновить пользователя (имя, isAdmin)
+ * @summary Обновить пользователя
  */
 export const AdminUpdateUserParams = zod.object({
   id: zod.coerce.string(),
@@ -1922,27 +2046,244 @@ export const AdminUpdateUserBody = zod.object({
     .describe("Новый пароль (минимум 6 символов)"),
 });
 
-export const AdminUpdateUserResponse = zod.object({
-  id: zod.string(),
-  name: zod.string(),
-  username: zod.string().nullish(),
-  email: zod.string().nullish(),
-  phone: zod.string().nullish(),
-  addressLine: zod.string().nullish(),
-  avatarUrl: zod.string().nullish(),
-  bio: zod.string().nullish(),
-  rating: zod.number().describe("Средний рейтинг 0..5"),
-  reviewCount: zod.number(),
-  completedJobs: zod.number(),
-  city: zod
-    .string()
-    .nullish()
-    .describe("Город из списка или город, указанный пользователем вручную"),
-  district: zod.string().nullish(),
-  isAdmin: zod.boolean(),
-  joinedAt: zod.coerce.date(),
-  walletBalanceTenge: zod.number().describe("Баланс кошелька в тенге"),
+export const AdminUpdateUserResponse = zod
+  .object({
+    id: zod.string(),
+    name: zod.string(),
+    username: zod.string().nullish(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    addressLine: zod.string().nullish(),
+    avatarUrl: zod.string().nullish(),
+    bio: zod.string().nullish(),
+    rating: zod.number().describe("Средний рейтинг 0..5"),
+    reviewCount: zod.number(),
+    completedJobs: zod.number(),
+    city: zod
+      .string()
+      .nullish()
+      .describe("Город из списка или город, указанный пользователем вручную"),
+    district: zod.string().nullish(),
+    isAdmin: zod.boolean(),
+    joinedAt: zod.coerce.date(),
+    walletBalanceTenge: zod.number().describe("Баланс кошелька в тенге"),
+  })
+  .and(
+    zod.object({
+      walletHeldTenge: zod.number(),
+      blockedAt: zod.coerce.date().nullable(),
+      blockedReason: zod.string().nullable(),
+      emailVerified: zod.boolean(),
+      telegramLinked: zod.boolean(),
+      lastLoginAt: zod.coerce.date().nullable(),
+    }),
+  );
+
+/**
+ * @summary Заблокировать пользователя
+ */
+export const AdminBlockUserParams = zod.object({
+  id: zod.coerce.string(),
 });
+
+export const adminBlockUserBodyReasonMax = 300;
+
+export const AdminBlockUserBody = zod.object({
+  reason: zod.string().max(adminBlockUserBodyReasonMax).optional(),
+});
+
+export const AdminBlockUserResponse = zod
+  .object({
+    id: zod.string(),
+    name: zod.string(),
+    username: zod.string().nullish(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    addressLine: zod.string().nullish(),
+    avatarUrl: zod.string().nullish(),
+    bio: zod.string().nullish(),
+    rating: zod.number().describe("Средний рейтинг 0..5"),
+    reviewCount: zod.number(),
+    completedJobs: zod.number(),
+    city: zod
+      .string()
+      .nullish()
+      .describe("Город из списка или город, указанный пользователем вручную"),
+    district: zod.string().nullish(),
+    isAdmin: zod.boolean(),
+    joinedAt: zod.coerce.date(),
+    walletBalanceTenge: zod.number().describe("Баланс кошелька в тенге"),
+  })
+  .and(
+    zod.object({
+      walletHeldTenge: zod.number(),
+      blockedAt: zod.coerce.date().nullable(),
+      blockedReason: zod.string().nullable(),
+      emailVerified: zod.boolean(),
+      telegramLinked: zod.boolean(),
+      lastLoginAt: zod.coerce.date().nullable(),
+    }),
+  );
+
+/**
+ * @summary Разблокировать пользователя
+ */
+export const AdminUnblockUserParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const AdminUnblockUserResponse = zod
+  .object({
+    id: zod.string(),
+    name: zod.string(),
+    username: zod.string().nullish(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    addressLine: zod.string().nullish(),
+    avatarUrl: zod.string().nullish(),
+    bio: zod.string().nullish(),
+    rating: zod.number().describe("Средний рейтинг 0..5"),
+    reviewCount: zod.number(),
+    completedJobs: zod.number(),
+    city: zod
+      .string()
+      .nullish()
+      .describe("Город из списка или город, указанный пользователем вручную"),
+    district: zod.string().nullish(),
+    isAdmin: zod.boolean(),
+    joinedAt: zod.coerce.date(),
+    walletBalanceTenge: zod.number().describe("Баланс кошелька в тенге"),
+  })
+  .and(
+    zod.object({
+      walletHeldTenge: zod.number(),
+      blockedAt: zod.coerce.date().nullable(),
+      blockedReason: zod.string().nullable(),
+      emailVerified: zod.boolean(),
+      telegramLinked: zod.boolean(),
+      lastLoginAt: zod.coerce.date().nullable(),
+    }),
+  );
+
+/**
+ * @summary Подтвердить email пользователя вручную
+ */
+export const AdminVerifyUserEmailParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const AdminVerifyUserEmailResponse = zod
+  .object({
+    id: zod.string(),
+    name: zod.string(),
+    username: zod.string().nullish(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    addressLine: zod.string().nullish(),
+    avatarUrl: zod.string().nullish(),
+    bio: zod.string().nullish(),
+    rating: zod.number().describe("Средний рейтинг 0..5"),
+    reviewCount: zod.number(),
+    completedJobs: zod.number(),
+    city: zod
+      .string()
+      .nullish()
+      .describe("Город из списка или город, указанный пользователем вручную"),
+    district: zod.string().nullish(),
+    isAdmin: zod.boolean(),
+    joinedAt: zod.coerce.date(),
+    walletBalanceTenge: zod.number().describe("Баланс кошелька в тенге"),
+  })
+  .and(
+    zod.object({
+      walletHeldTenge: zod.number(),
+      blockedAt: zod.coerce.date().nullable(),
+      blockedReason: zod.string().nullable(),
+      emailVerified: zod.boolean(),
+      telegramLinked: zod.boolean(),
+      lastLoginAt: zod.coerce.date().nullable(),
+    }),
+  );
+
+/**
+ * @summary Отправить пользователю письмо подтверждения ещё раз
+ */
+export const AdminResendUserVerificationParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const AdminResendUserVerificationResponse = zod
+  .object({
+    id: zod.string(),
+    name: zod.string(),
+    username: zod.string().nullish(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    addressLine: zod.string().nullish(),
+    avatarUrl: zod.string().nullish(),
+    bio: zod.string().nullish(),
+    rating: zod.number().describe("Средний рейтинг 0..5"),
+    reviewCount: zod.number(),
+    completedJobs: zod.number(),
+    city: zod
+      .string()
+      .nullish()
+      .describe("Город из списка или город, указанный пользователем вручную"),
+    district: zod.string().nullish(),
+    isAdmin: zod.boolean(),
+    joinedAt: zod.coerce.date(),
+    walletBalanceTenge: zod.number().describe("Баланс кошелька в тенге"),
+  })
+  .and(
+    zod.object({
+      walletHeldTenge: zod.number(),
+      blockedAt: zod.coerce.date().nullable(),
+      blockedReason: zod.string().nullable(),
+      emailVerified: zod.boolean(),
+      telegramLinked: zod.boolean(),
+      lastLoginAt: zod.coerce.date().nullable(),
+    }),
+  );
+
+/**
+ * @summary Отвязать Telegram от аккаунта пользователя
+ */
+export const AdminUnlinkUserTelegramParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const AdminUnlinkUserTelegramResponse = zod
+  .object({
+    id: zod.string(),
+    name: zod.string(),
+    username: zod.string().nullish(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    addressLine: zod.string().nullish(),
+    avatarUrl: zod.string().nullish(),
+    bio: zod.string().nullish(),
+    rating: zod.number().describe("Средний рейтинг 0..5"),
+    reviewCount: zod.number(),
+    completedJobs: zod.number(),
+    city: zod
+      .string()
+      .nullish()
+      .describe("Город из списка или город, указанный пользователем вручную"),
+    district: zod.string().nullish(),
+    isAdmin: zod.boolean(),
+    joinedAt: zod.coerce.date(),
+    walletBalanceTenge: zod.number().describe("Баланс кошелька в тенге"),
+  })
+  .and(
+    zod.object({
+      walletHeldTenge: zod.number(),
+      blockedAt: zod.coerce.date().nullable(),
+      blockedReason: zod.string().nullable(),
+      emailVerified: zod.boolean(),
+      telegramLinked: zod.boolean(),
+      lastLoginAt: zod.coerce.date().nullable(),
+    }),
+  );
 
 /**
  * @summary Список всех заданий (только для администраторов)

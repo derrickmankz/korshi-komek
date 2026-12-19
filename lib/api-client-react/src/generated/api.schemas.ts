@@ -114,6 +114,101 @@ export interface MessageResponse {
   message: string;
 }
 
+export interface AuthConfig {
+  demoLoginEnabled: boolean;
+}
+
+export type AdminUser = User & {
+  walletHeldTenge: number;
+  blockedAt: string | null;
+  blockedReason: string | null;
+  emailVerified: boolean;
+  telegramLinked: boolean;
+  lastLoginAt: string | null;
+};
+
+export type AdminUserListCounts = {
+  all: number;
+  admin: number;
+  blocked: number;
+  unverified: number;
+};
+
+export interface AdminUserList {
+  items: AdminUser[];
+  /** Всего по текущему фильтру */
+  total: number;
+  counts: AdminUserListCounts;
+}
+
+export interface AdminBlockUserInput {
+  /** @maxLength 300 */
+  reason?: string;
+}
+
+export type AdminUserDetailStats = {
+  tasksOwned: number;
+  tasksExecuted: number;
+  offersMade: number;
+  reviewsReceived: number;
+};
+
+export type AdminUserDetailRecentTasksItemRole =
+  (typeof AdminUserDetailRecentTasksItemRole)[keyof typeof AdminUserDetailRecentTasksItemRole];
+
+export const AdminUserDetailRecentTasksItemRole = {
+  owner: "owner",
+  executor: "executor",
+} as const;
+
+export type AdminUserDetailRecentTasksItem = {
+  id: string;
+  title: string;
+  status: string;
+  priceTenge: number;
+  role: AdminUserDetailRecentTasksItemRole;
+  createdAt: string;
+};
+
+export type AdminUserDetailActionsItem = {
+  id: string;
+  kind: string;
+  details?: string | null;
+  adminId: string;
+  adminName: string;
+  createdAt: string;
+};
+
+export type WalletTransactionKind =
+  (typeof WalletTransactionKind)[keyof typeof WalletTransactionKind];
+
+export const WalletTransactionKind = {
+  deposit: "deposit",
+  hold: "hold",
+  release: "release",
+  refund: "refund",
+  commission: "commission",
+  payout: "payout",
+  manual_credit: "manual_credit",
+} as const;
+
+export interface WalletTransaction {
+  id: string;
+  kind: WalletTransactionKind;
+  amountTenge: number;
+  taskId?: string | null;
+  description: string;
+  createdAt: string;
+}
+
+export interface AdminUserDetail {
+  user: AdminUser;
+  stats: AdminUserDetailStats;
+  recentTransactions: WalletTransaction[];
+  recentTasks: AdminUserDetailRecentTasksItem[];
+  actions: AdminUserDetailActionsItem[];
+}
+
 export interface AdminUpdateUserInput {
   /**
    * @minLength 2
@@ -338,27 +433,6 @@ export interface NewReviewInput {
   comment?: string;
 }
 
-export type WalletTransactionKind =
-  (typeof WalletTransactionKind)[keyof typeof WalletTransactionKind];
-
-export const WalletTransactionKind = {
-  deposit: "deposit",
-  hold: "hold",
-  release: "release",
-  refund: "refund",
-  commission: "commission",
-  payout: "payout",
-} as const;
-
-export interface WalletTransaction {
-  id: string;
-  kind: WalletTransactionKind;
-  amountTenge: number;
-  taskId?: string | null;
-  description: string;
-  createdAt: string;
-}
-
 export interface Wallet {
   /** Доступный баланс */
   balanceTenge: number;
@@ -432,7 +506,27 @@ export type GetMyNotifications200 = {
 
 export type AdminListUsersParams = {
   search?: string;
+  filter?: AdminListUsersFilter;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * @minimum 0
+   */
+  offset?: number;
 };
+
+export type AdminListUsersFilter =
+  (typeof AdminListUsersFilter)[keyof typeof AdminListUsersFilter];
+
+export const AdminListUsersFilter = {
+  all: "all",
+  admin: "admin",
+  blocked: "blocked",
+  unverified: "unverified",
+} as const;
 
 export type AdminDeleteUser200 = {
   ok: boolean;

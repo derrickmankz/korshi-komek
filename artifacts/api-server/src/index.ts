@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { startTelegramBot } from "./lib/telegram";
+import { promoteBootstrapAdmins } from "./lib/adminBootstrap";
 
 const rawPort = process.env["PORT"];
 
@@ -24,4 +25,7 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
   startTelegramBot();
+  promoteBootstrapAdmins().catch((err) =>
+    logger.warn({ err }, "Failed to promote bootstrap admins"),
+  );
 });

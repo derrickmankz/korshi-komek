@@ -14,9 +14,11 @@ import { MyJobs } from "@/pages/my-jobs";
 import { Wallet } from "@/pages/wallet";
 import { Profile } from "@/pages/profile";
 import { AuthScreen } from "@/pages/auth";
+import { BlockedScreen } from "@/pages/blocked";
 import { AdminLayout } from "@/pages/admin/layout";
 import { AdminDashboard } from "@/pages/admin/dashboard";
 import { AdminUsers } from "@/pages/admin/users";
+import { AdminUserDetail } from "@/pages/admin/user-detail";
 import { AdminTasks } from "@/pages/admin/tasks";
 import { Notifications } from "@/pages/notifications";
 import { Loader2 } from "lucide-react";
@@ -33,7 +35,8 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: (failureCount, error) => {
-        if (statusOf(error) === 401) return false;
+        const status = statusOf(error);
+        if (status === 401 || status === 403) return false;
         return failureCount < 2;
       },
     },
@@ -49,6 +52,13 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
       </div>
     );
+  }
+
+  if (statusOf(error) === 403) {
+    const data = (error as { data?: { blocked?: boolean; reason?: string | null } }).data;
+    if (data?.blocked) {
+      return <BlockedScreen reason={data.reason ?? null} />;
+    }
   }
 
   if (!me || statusOf(error) === 401) {
@@ -69,6 +79,7 @@ function Router() {
         <Switch>
           <Route path="/admin" component={AdminDashboard} />
           <Route path="/admin/users" component={AdminUsers} />
+          <Route path="/admin/users/:id" component={AdminUserDetail} />
           <Route path="/admin/tasks" component={AdminTasks} />
           <Route component={NotFound} />
         </Switch>

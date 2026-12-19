@@ -12,6 +12,7 @@ import {
   sendVerificationEmail,
 } from "../lib/emailVerification";
 import { logger } from "../lib/logger";
+import { isBootstrapAdminEmail, isDemoLoginEnabled } from "../lib/adminBootstrap";
 
 const router: IRouter = Router();
 
@@ -80,6 +81,7 @@ router.post("/auth/register", async (req, res): Promise<void> => {
         addressLine: addressLine || null,
         city: city || null,
         district: addressLine || null,
+        isAdmin: isBootstrapAdminEmail(email),
       })
       .returning();
   } catch (error) {
@@ -225,6 +227,14 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     res.status(401).json({ error: "Неверный логин или пароль" });
     return;
   }
+  if (candidate.blockedAt) {
+    res.status(403).json({
+      error: "Аккаунт заблокирован администратором",
+      blocked: true,
+      reason: candidate.blockedReason ?? null,
+    });
+    return;
+  }
   if (!candidate.emailVerifiedAt) {
     res.status(403).json({
       error: "Подтвердите email по ссылке из письма, прежде чем входить",
@@ -232,11 +242,23 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     });
     return;
   }
+  await db
+    .update(usersTable)
+    .set({ lastLoginAt: new Date() })
+    .where(eq(usersTable.id, candidate.id));
   setSessionCookie(res, candidate.id);
   res.json(serializeUser(candidate));
 });
 
+router.get("/auth/config", (_req, res): void => {
+  res.json({ demoLoginEnabled: isDemoLoginEnabled() });
+});
+
 router.post("/auth/demo", async (_req, res): Promise<void> => {
+  if (!isDemoLoginEnabled()) {
+    res.status(404).json({ error: "Демо-вход отключён" });
+    return;
+  }
   const [user] = await db
     .select()
     .from(usersTable)

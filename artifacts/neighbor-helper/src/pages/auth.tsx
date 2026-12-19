@@ -6,6 +6,7 @@ import {
   authRegister,
   authDemo,
   resendVerification,
+  useGetAuthConfig,
   getGetMeQueryKey,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -304,6 +305,7 @@ export function AuthScreen() {
   const [tab, setTab] = useState<Tab>("login");
   const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
   const qc = useQueryClient();
+  const { data: authConfig } = useGetAuthConfig();
 
   useEffect(() => {
     const status = new URLSearchParams(window.location.search).get("email_verified");
@@ -377,16 +379,20 @@ export function AuthScreen() {
             <RegisterForm onRegistered={setVerificationEmail} />
           )}
 
-          <div className="relative my-5">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t" />
-            </div>
-            <div className="relative flex justify-center text-xs text-muted-foreground bg-background px-2">
-              или
-            </div>
-          </div>
+          {authConfig?.demoLoginEnabled && (
+            <>
+              <div className="relative my-5">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs text-muted-foreground bg-background px-2">
+                  или
+                </div>
+              </div>
 
-          <DemoButton onSuccess={onSuccess} />
+              <DemoButton onSuccess={onSuccess} />
+            </>
+          )}
         </div>
       </div>
     </div>

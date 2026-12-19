@@ -33,6 +33,18 @@ export function serializeUser(u: User) {
   };
 }
 
+export function serializeAdminUser(u: User) {
+  return {
+    ...serializeUser(u),
+    walletHeldTenge: u.walletHeldTenge,
+    blockedAt: u.blockedAt ? u.blockedAt.toISOString() : null,
+    blockedReason: u.blockedReason ?? null,
+    emailVerified: Boolean(u.emailVerifiedAt),
+    telegramLinked: Boolean(u.telegramChatId),
+    lastLoginAt: u.lastLoginAt ? u.lastLoginAt.toISOString() : null,
+  };
+}
+
 export function serializeTask(
   t: TaskRow,
   owner: User,

@@ -74,7 +74,7 @@ export function TaskCard({ task, showOwner = true, showExecutor = false }: TaskC
           )}
         </div>
 
-        <div className="mt-auto pt-2 flex items-center justify-between border-t border-dashed">
+        <div className="mt-auto pt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-dashed">
           {showOwner && task.owner && <UserBadge user={task.owner} size="sm" />}
           {showExecutor && task.executor && <UserBadge user={task.executor} size="sm" />}
           {!showOwner && !showExecutor && <span />}
@@ -85,7 +85,7 @@ export function TaskCard({ task, showOwner = true, showExecutor = false }: TaskC
                 Безопасная сделка
               </Badge>
             )}
-            <span className="text-lg font-bold text-primary">{formatTenge(task.priceTenge)}</span>
+            <span className="text-lg font-bold text-primary whitespace-nowrap">{formatTenge(task.priceTenge)}</span>
           </div>
         </div>
       </Card>

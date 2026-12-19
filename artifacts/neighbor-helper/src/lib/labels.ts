@@ -26,6 +26,7 @@ export const txKindLabels: Record<WalletTransactionKind, string> = {
   [WalletTransactionKind.refund]: "Возврат",
   [WalletTransactionKind.commission]: "Комиссия",
   [WalletTransactionKind.payout]: "Получено",
+  [WalletTransactionKind.manual_credit]: "Корректировка администратором",
 };
 
 export function formatTenge(value: number): string {

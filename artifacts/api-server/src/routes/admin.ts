@@ -1,9 +1,28 @@
 import { Router, type IRouter } from "express";
-import { eq, ilike, or, desc, and, ne, gte, sql } from "drizzle-orm";
-import { db, usersTable, tasksTable, walletTransactionsTable } from "@workspace/db";
+import { eq, ilike, or, desc, and, ne, gte, sql, isNull, isNotNull, inArray, count } from "drizzle-orm";
+import {
+  db,
+  usersTable,
+  tasksTable,
+  offersTable,
+  reviewsTable,
+  walletTransactionsTable,
+  adminActionsTable,
+} from "@workspace/db";
 import { getActorId } from "../lib/currentUser";
-import { serializeUser, serializeTask } from "../lib/serializers";
+import {
+  serializeUser,
+  serializeAdminUser,
+  serializeTask,
+  serializeWalletTx,
+} from "../lib/serializers";
 import { generateId } from "../lib/ids";
+import { logAdminAction } from "../lib/adminAudit";
+import {
+  createEmailVerificationToken,
+  sendVerificationEmail,
+} from "../lib/emailVerification";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
@@ -64,6 +83,13 @@ router.post("/admin/wallet/credit", async (req, res): Promise<void> => {
     createdAt: new Date(),
   });
 
+  await logAdminAction(
+    getActorId(req),
+    userId,
+    "wallet_adjust",
+    `${amountTenge > 0 ? "+" : ""}${amountTenge} ₸: ${description}`,
+  );
+
   const [updated] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
   res.json(serializeUser(updated!));
 });
@@ -115,25 +141,267 @@ router.get("/admin/stats", async (_req, res): Promise<void> => {
   });
 });
 
+function userFilterCondition(filter: string) {
+  switch (filter) {
+    case "admin":
+      return eq(usersTable.isAdmin, true);
+    case "blocked":
+      return isNotNull(usersTable.blockedAt);
+    case "unverified":
+      return and(isNotNull(usersTable.email), isNull(usersTable.emailVerifiedAt));
+    default:
+      return undefined;
+  }
+}
+
 router.get("/admin/users", async (req, res): Promise<void> => {
   const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+  const filter = typeof req.query.filter === "string" ? req.query.filter : "all";
+  const limit = Math.min(Math.max(Number(req.query.limit) || 25, 1), 100);
+  const offset = Math.max(Number(req.query.offset) || 0, 0);
 
-  const rows = search
-    ? await db
+  const searchCondition = search
+    ? or(
+        ilike(usersTable.name, `%${search}%`),
+        ilike(usersTable.email, `%${search}%`),
+        ilike(usersTable.phone, `%${search}%`),
+        ilike(usersTable.username, `%${search}%`),
+      )
+    : undefined;
+  const where = and(searchCondition, userFilterCondition(filter));
+
+  const [rows, [totalRow], [allRow], [adminRow], [blockedRow], [unverifiedRow]] =
+    await Promise.all([
+      db
         .select()
         .from(usersTable)
-        .where(
-          or(
-            ilike(usersTable.name, `%${search}%`),
-            ilike(usersTable.email, `%${search}%`),
-            ilike(usersTable.phone, `%${search}%`),
-            ilike(usersTable.username, `%${search}%`),
-          ),
-        )
+        .where(where)
         .orderBy(desc(usersTable.joinedAt))
-    : await db.select().from(usersTable).orderBy(desc(usersTable.joinedAt));
+        .limit(limit)
+        .offset(offset),
+      db.select({ n: count() }).from(usersTable).where(where),
+      db.select({ n: count() }).from(usersTable).where(searchCondition),
+      db.select({ n: count() }).from(usersTable).where(and(searchCondition, userFilterCondition("admin"))),
+      db.select({ n: count() }).from(usersTable).where(and(searchCondition, userFilterCondition("blocked"))),
+      db.select({ n: count() }).from(usersTable).where(and(searchCondition, userFilterCondition("unverified"))),
+    ]);
 
-  res.json(rows.map(serializeUser));
+  res.json({
+    items: rows.map(serializeAdminUser),
+    total: totalRow?.n ?? 0,
+    counts: {
+      all: allRow?.n ?? 0,
+      admin: adminRow?.n ?? 0,
+      blocked: blockedRow?.n ?? 0,
+      unverified: unverifiedRow?.n ?? 0,
+    },
+  });
+});
+
+router.get("/admin/users/:id", async (req, res): Promise<void> => {
+  const id = String(req.params.id);
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, id));
+  if (!user) {
+    res.status(404).json({ error: "Пользователь не найден" });
+    return;
+  }
+
+  const [
+    [ownedRow],
+    [executedRow],
+    [offersRow],
+    [reviewsRow],
+    transactions,
+    ownedTasks,
+    executedTasks,
+    actions,
+  ] = await Promise.all([
+    db.select({ n: count() }).from(tasksTable).where(eq(tasksTable.ownerId, id)),
+    db.select({ n: count() }).from(tasksTable).where(eq(tasksTable.executorId, id)),
+    db.select({ n: count() }).from(offersTable).where(eq(offersTable.executorId, id)),
+    db.select({ n: count() }).from(reviewsTable).where(eq(reviewsTable.toUserId, id)),
+    db
+      .select()
+      .from(walletTransactionsTable)
+      .where(eq(walletTransactionsTable.userId, id))
+      .orderBy(desc(walletTransactionsTable.createdAt))
+      .limit(15),
+    db.select().from(tasksTable).where(eq(tasksTable.ownerId, id)).orderBy(desc(tasksTable.createdAt)).limit(10),
+    db.select().from(tasksTable).where(eq(tasksTable.executorId, id)).orderBy(desc(tasksTable.createdAt)).limit(10),
+    db
+      .select()
+      .from(adminActionsTable)
+      .where(eq(adminActionsTable.targetUserId, id))
+      .orderBy(desc(adminActionsTable.createdAt))
+      .limit(30),
+  ]);
+
+  const adminIds = [...new Set(actions.map((a) => a.adminId))];
+  const admins = adminIds.length
+    ? await db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(inArray(usersTable.id, adminIds))
+    : [];
+  const adminNames = new Map(admins.map((a) => [a.id, a.name]));
+
+  const recentTasks = [
+    ...ownedTasks.map((t) => ({ t, role: "owner" as const })),
+    ...executedTasks.map((t) => ({ t, role: "executor" as const })),
+  ]
+    .sort((a, b) => b.t.createdAt.getTime() - a.t.createdAt.getTime())
+    .slice(0, 12)
+    .map(({ t, role }) => ({
+      id: t.id,
+      title: t.title,
+      status: t.status,
+      priceTenge: t.priceTenge,
+      role,
+      createdAt: t.createdAt.toISOString(),
+    }));
+
+  res.json({
+    user: serializeAdminUser(user),
+    stats: {
+      tasksOwned: ownedRow?.n ?? 0,
+      tasksExecuted: executedRow?.n ?? 0,
+      offersMade: offersRow?.n ?? 0,
+      reviewsReceived: reviewsRow?.n ?? 0,
+    },
+    recentTransactions: transactions.map(serializeWalletTx),
+    recentTasks,
+    actions: actions.map((a) => ({
+      id: a.id,
+      kind: a.kind,
+      details: a.details ?? null,
+      adminId: a.adminId,
+      adminName: adminNames.get(a.adminId) ?? "—",
+      createdAt: a.createdAt.toISOString(),
+    })),
+  });
+});
+
+async function loadTarget(id: string) {
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, id));
+  return user ?? null;
+}
+
+router.post("/admin/users/:id/block", async (req, res): Promise<void> => {
+  const id = String(req.params.id);
+  const actorId = getActorId(req);
+  if (id === actorId) {
+    res.status(400).json({ error: "Нельзя заблокировать собственный аккаунт" });
+    return;
+  }
+  const user = await loadTarget(id);
+  if (!user) {
+    res.status(404).json({ error: "Пользователь не найден" });
+    return;
+  }
+  if (user.isAdmin) {
+    res.status(400).json({ error: "Сначала снимите права администратора" });
+    return;
+  }
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const reason =
+    typeof body["reason"] === "string" && body["reason"].trim()
+      ? body["reason"].trim().slice(0, 300)
+      : null;
+
+  const [updated] = await db
+    .update(usersTable)
+    .set({ blockedAt: new Date(), blockedReason: reason })
+    .where(eq(usersTable.id, id))
+    .returning();
+  await logAdminAction(actorId, id, "user_block", reason ?? undefined);
+  res.json(serializeAdminUser(updated!));
+});
+
+router.post("/admin/users/:id/unblock", async (req, res): Promise<void> => {
+  const id = String(req.params.id);
+  const user = await loadTarget(id);
+  if (!user) {
+    res.status(404).json({ error: "Пользователь не найден" });
+    return;
+  }
+  const [updated] = await db
+    .update(usersTable)
+    .set({ blockedAt: null, blockedReason: null })
+    .where(eq(usersTable.id, id))
+    .returning();
+  await logAdminAction(getActorId(req), id, "user_unblock");
+  res.json(serializeAdminUser(updated!));
+});
+
+router.post("/admin/users/:id/verify-email", async (req, res): Promise<void> => {
+  const id = String(req.params.id);
+  const user = await loadTarget(id);
+  if (!user) {
+    res.status(404).json({ error: "Пользователь не найден" });
+    return;
+  }
+  if (!user.email) {
+    res.status(400).json({ error: "У пользователя не указан email" });
+    return;
+  }
+  const [updated] = await db
+    .update(usersTable)
+    .set({
+      emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
+      emailVerificationTokenHash: null,
+      emailVerificationExpiresAt: null,
+    })
+    .where(eq(usersTable.id, id))
+    .returning();
+  await logAdminAction(getActorId(req), id, "user_verify_email", "Подтверждён вручную");
+  res.json(serializeAdminUser(updated!));
+});
+
+router.post("/admin/users/:id/resend-verification", async (req, res): Promise<void> => {
+  const id = String(req.params.id);
+  const user = await loadTarget(id);
+  if (!user) {
+    res.status(404).json({ error: "Пользователь не найден" });
+    return;
+  }
+  if (!user.email) {
+    res.status(400).json({ error: "У пользователя не указан email" });
+    return;
+  }
+  if (user.emailVerifiedAt) {
+    res.status(400).json({ error: "Email уже подтверждён" });
+    return;
+  }
+  const verification = createEmailVerificationToken();
+  await db
+    .update(usersTable)
+    .set({
+      emailVerificationTokenHash: verification.tokenHash,
+      emailVerificationExpiresAt: verification.expiresAt,
+    })
+    .where(eq(usersTable.id, id));
+  try {
+    await sendVerificationEmail(user.email, user.name, verification.token);
+  } catch (err) {
+    logger.error({ err, userId: id }, "Admin resend verification failed");
+    res.status(503).json({ error: "Письмо не отправилось. Проверьте настройки почты или подтвердите email вручную." });
+    return;
+  }
+  await logAdminAction(getActorId(req), id, "user_resend_verification", user.email);
+  res.json(serializeAdminUser((await loadTarget(id))!));
+});
+
+router.post("/admin/users/:id/unlink-telegram", async (req, res): Promise<void> => {
+  const id = String(req.params.id);
+  const user = await loadTarget(id);
+  if (!user) {
+    res.status(404).json({ error: "Пользователь не найден" });
+    return;
+  }
+  const [updated] = await db
+    .update(usersTable)
+    .set({ telegramChatId: null, telegramLinkToken: null })
+    .where(eq(usersTable.id, id))
+    .returning();
+  await logAdminAction(getActorId(req), id, "user_unlink_telegram");
+  res.json(serializeAdminUser(updated!));
 });
 
 router.patch("/admin/users/:id", async (req, res): Promise<void> => {
@@ -236,13 +504,38 @@ router.patch("/admin/users/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  await db.update(usersTable).set(updates).where(eq(usersTable.id, id));
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, id));
-  if (!user) {
+  const [before] = await db.select().from(usersTable).where(eq(usersTable.id, id));
+  if (!before) {
     res.status(404).json({ error: "Пользователь не найден" });
     return;
   }
-  res.json(serializeUser(user));
+
+  // Смена email сбрасывает подтверждение: новый адрес нужно подтвердить заново
+  if ("email" in updates && updates["email"] !== before.email) {
+    updates["emailVerifiedAt"] = null;
+  }
+
+  await db.update(usersTable).set(updates).where(eq(usersTable.id, id));
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, id));
+
+  const actorId = getActorId(req);
+  const changed = Object.keys(updates).filter(
+    (k) => !["passwordHash", "isAdmin", "emailVerifiedAt"].includes(k),
+  );
+  if (changed.length > 0) {
+    await logAdminAction(actorId, id, "user_update", changed.join(", "));
+  }
+  if ("passwordHash" in updates) {
+    await logAdminAction(actorId, id, "user_password_reset");
+  }
+  if ("isAdmin" in updates && updates["isAdmin"] !== before.isAdmin) {
+    await logAdminAction(
+      actorId,
+      id,
+      updates["isAdmin"] ? "user_make_admin" : "user_remove_admin",
+    );
+  }
+  res.json(serializeAdminUser(user!));
 });
 
 router.delete("/admin/users/:id", async (req, res): Promise<void> => {
@@ -252,8 +545,14 @@ router.delete("/admin/users/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Нельзя удалить собственный аккаунт через панель администратора" });
     return;
   }
+  const target = await loadTarget(id);
+  if (!target) {
+    res.status(404).json({ error: "Пользователь не найден" });
+    return;
+  }
   await db.update(tasksTable).set({ status: "cancelled" }).where(eq(tasksTable.ownerId, id));
   await db.delete(usersTable).where(eq(usersTable.id, id));
+  await logAdminAction(actorId, null, "user_delete", `${target.name} (${target.email ?? target.phone ?? id})`);
   res.json({ ok: true });
 });
 

@@ -16,4 +16,5 @@ export const WalletTransactionKind = {
   refund: "refund",
   commission: "commission",
   payout: "payout",
+  manual_credit: "manual_credit",
 } as const;

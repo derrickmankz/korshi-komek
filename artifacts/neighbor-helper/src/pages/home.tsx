@@ -160,7 +160,7 @@ export function Home() {
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Поиск по названию, описанию или адресу..."
+                  placeholder="Поиск заданий"
                   className="pl-9"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -192,7 +192,7 @@ export function Home() {
             </div>
           </Card>
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold shrink-0">
               {filteredTasks.length} {pluralRu(filteredTasks.length, ["задание", "задания", "заданий"])}
             </h2>

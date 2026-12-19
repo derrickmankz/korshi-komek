@@ -19,13 +19,18 @@ import type {
 import type {
   AcceptOfferInput,
   ActivityEvent,
+  AdminBlockUserInput,
   AdminDeleteTask200,
   AdminDeleteUser200,
   AdminListTasksParams,
   AdminListUsersParams,
   AdminStats,
   AdminUpdateUserInput,
+  AdminUser,
+  AdminUserDetail,
+  AdminUserList,
   AdminWalletCreditInput,
+  AuthConfig,
   AuthLoginInput,
   AuthLogout200,
   AuthRegisterInput,
@@ -489,6 +494,81 @@ export const useAuthLogin = <
 > => {
   return useMutation(getAuthLoginMutationOptions(options));
 };
+
+/**
+ * @summary Публичные настройки входа (доступен ли демо-вход)
+ */
+export const getGetAuthConfigUrl = () => {
+  return `/api/auth/config`;
+};
+
+export const getAuthConfig = async (
+  options?: RequestInit,
+): Promise<AuthConfig> => {
+  return customFetch<AuthConfig>(getGetAuthConfigUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAuthConfigQueryKey = () => {
+  return [`/api/auth/config`] as const;
+};
+
+export const getGetAuthConfigQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAuthConfig>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAuthConfig>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAuthConfigQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthConfig>>> = ({
+    signal,
+  }) => getAuthConfig({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAuthConfig>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAuthConfigQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAuthConfig>>
+>;
+export type GetAuthConfigQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Публичные настройки входа (доступен ли демо-вход)
+ */
+
+export function useGetAuthConfig<
+  TData = Awaited<ReturnType<typeof getAuthConfig>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAuthConfig>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAuthConfigQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Войти как демо-пользователь
@@ -2665,7 +2745,7 @@ export function useGetRecentActivity<
 }
 
 /**
- * @summary Список всех пользователей (только для администраторов)
+ * @summary Список пользователей с поиском, фильтром и пагинацией (только для администраторов)
  */
 export const getAdminListUsersUrl = (params?: AdminListUsersParams) => {
   const normalizedParams = new URLSearchParams();
@@ -2686,8 +2766,8 @@ export const getAdminListUsersUrl = (params?: AdminListUsersParams) => {
 export const adminListUsers = async (
   params?: AdminListUsersParams,
   options?: RequestInit,
-): Promise<User[]> => {
-  return customFetch<User[]>(getAdminListUsersUrl(params), {
+): Promise<AdminUserList> => {
+  return customFetch<AdminUserList>(getAdminListUsersUrl(params), {
     ...options,
     method: "GET",
   });
@@ -2732,7 +2812,7 @@ export type AdminListUsersQueryResult = NonNullable<
 export type AdminListUsersQueryError = ErrorType<unknown>;
 
 /**
- * @summary Список всех пользователей (только для администраторов)
+ * @summary Список пользователей с поиском, фильтром и пагинацией (только для администраторов)
  */
 
 export function useAdminListUsers<
@@ -2750,6 +2830,93 @@ export function useAdminListUsers<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getAdminListUsersQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Карточка пользователя для администратора
+ */
+export const getAdminGetUserUrl = (id: string) => {
+  return `/api/admin/users/${id}`;
+};
+
+export const adminGetUser = async (
+  id: string,
+  options?: RequestInit,
+): Promise<AdminUserDetail> => {
+  return customFetch<AdminUserDetail>(getAdminGetUserUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAdminGetUserQueryKey = (id: string) => {
+  return [`/api/admin/users/${id}`] as const;
+};
+
+export const getAdminGetUserQueryOptions = <
+  TData = Awaited<ReturnType<typeof adminGetUser>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof adminGetUser>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getAdminGetUserQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetUser>>> = ({
+    signal,
+  }) => adminGetUser(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetUser>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type AdminGetUserQueryResult = NonNullable<
+  Awaited<ReturnType<typeof adminGetUser>>
+>;
+export type AdminGetUserQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Карточка пользователя для администратора
+ */
+
+export function useAdminGetUser<
+  TData = Awaited<ReturnType<typeof adminGetUser>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof adminGetUser>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getAdminGetUserQueryOptions(id, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -2843,7 +3010,7 @@ export const useAdminDeleteUser = <
 };
 
 /**
- * @summary Обновить пользователя (имя, isAdmin)
+ * @summary Обновить пользователя
  */
 export const getAdminUpdateUserUrl = (id: string) => {
   return `/api/admin/users/${id}`;
@@ -2853,8 +3020,8 @@ export const adminUpdateUser = async (
   id: string,
   adminUpdateUserInput: AdminUpdateUserInput,
   options?: RequestInit,
-): Promise<User> => {
-  return customFetch<User>(getAdminUpdateUserUrl(id), {
+): Promise<AdminUser> => {
+  return customFetch<AdminUser>(getAdminUpdateUserUrl(id), {
     ...options,
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -2907,7 +3074,7 @@ export type AdminUpdateUserMutationBody = BodyType<AdminUpdateUserInput>;
 export type AdminUpdateUserMutationError = ErrorType<unknown>;
 
 /**
- * @summary Обновить пользователя (имя, isAdmin)
+ * @summary Обновить пользователя
  */
 export const useAdminUpdateUser = <
   TError = ErrorType<unknown>,
@@ -2927,6 +3094,429 @@ export const useAdminUpdateUser = <
   TContext
 > => {
   return useMutation(getAdminUpdateUserMutationOptions(options));
+};
+
+/**
+ * @summary Заблокировать пользователя
+ */
+export const getAdminBlockUserUrl = (id: string) => {
+  return `/api/admin/users/${id}/block`;
+};
+
+export const adminBlockUser = async (
+  id: string,
+  adminBlockUserInput?: AdminBlockUserInput,
+  options?: RequestInit,
+): Promise<AdminUser> => {
+  return customFetch<AdminUser>(getAdminBlockUserUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(adminBlockUserInput),
+  });
+};
+
+export const getAdminBlockUserMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminBlockUser>>,
+    TError,
+    { id: string; data: BodyType<AdminBlockUserInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminBlockUser>>,
+  TError,
+  { id: string; data: BodyType<AdminBlockUserInput> },
+  TContext
+> => {
+  const mutationKey = ["adminBlockUser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminBlockUser>>,
+    { id: string; data: BodyType<AdminBlockUserInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return adminBlockUser(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminBlockUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminBlockUser>>
+>;
+export type AdminBlockUserMutationBody = BodyType<AdminBlockUserInput>;
+export type AdminBlockUserMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Заблокировать пользователя
+ */
+export const useAdminBlockUser = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminBlockUser>>,
+    TError,
+    { id: string; data: BodyType<AdminBlockUserInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminBlockUser>>,
+  TError,
+  { id: string; data: BodyType<AdminBlockUserInput> },
+  TContext
+> => {
+  return useMutation(getAdminBlockUserMutationOptions(options));
+};
+
+/**
+ * @summary Разблокировать пользователя
+ */
+export const getAdminUnblockUserUrl = (id: string) => {
+  return `/api/admin/users/${id}/unblock`;
+};
+
+export const adminUnblockUser = async (
+  id: string,
+  options?: RequestInit,
+): Promise<AdminUser> => {
+  return customFetch<AdminUser>(getAdminUnblockUserUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAdminUnblockUserMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminUnblockUser>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminUnblockUser>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["adminUnblockUser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminUnblockUser>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return adminUnblockUser(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminUnblockUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminUnblockUser>>
+>;
+
+export type AdminUnblockUserMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Разблокировать пользователя
+ */
+export const useAdminUnblockUser = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminUnblockUser>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminUnblockUser>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getAdminUnblockUserMutationOptions(options));
+};
+
+/**
+ * @summary Подтвердить email пользователя вручную
+ */
+export const getAdminVerifyUserEmailUrl = (id: string) => {
+  return `/api/admin/users/${id}/verify-email`;
+};
+
+export const adminVerifyUserEmail = async (
+  id: string,
+  options?: RequestInit,
+): Promise<AdminUser> => {
+  return customFetch<AdminUser>(getAdminVerifyUserEmailUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAdminVerifyUserEmailMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminVerifyUserEmail>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminVerifyUserEmail>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["adminVerifyUserEmail"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminVerifyUserEmail>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return adminVerifyUserEmail(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminVerifyUserEmailMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminVerifyUserEmail>>
+>;
+
+export type AdminVerifyUserEmailMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Подтвердить email пользователя вручную
+ */
+export const useAdminVerifyUserEmail = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminVerifyUserEmail>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminVerifyUserEmail>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getAdminVerifyUserEmailMutationOptions(options));
+};
+
+/**
+ * @summary Отправить пользователю письмо подтверждения ещё раз
+ */
+export const getAdminResendUserVerificationUrl = (id: string) => {
+  return `/api/admin/users/${id}/resend-verification`;
+};
+
+export const adminResendUserVerification = async (
+  id: string,
+  options?: RequestInit,
+): Promise<AdminUser> => {
+  return customFetch<AdminUser>(getAdminResendUserVerificationUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAdminResendUserVerificationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminResendUserVerification>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminResendUserVerification>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["adminResendUserVerification"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminResendUserVerification>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return adminResendUserVerification(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminResendUserVerificationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminResendUserVerification>>
+>;
+
+export type AdminResendUserVerificationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Отправить пользователю письмо подтверждения ещё раз
+ */
+export const useAdminResendUserVerification = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminResendUserVerification>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminResendUserVerification>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getAdminResendUserVerificationMutationOptions(options));
+};
+
+/**
+ * @summary Отвязать Telegram от аккаунта пользователя
+ */
+export const getAdminUnlinkUserTelegramUrl = (id: string) => {
+  return `/api/admin/users/${id}/unlink-telegram`;
+};
+
+export const adminUnlinkUserTelegram = async (
+  id: string,
+  options?: RequestInit,
+): Promise<AdminUser> => {
+  return customFetch<AdminUser>(getAdminUnlinkUserTelegramUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAdminUnlinkUserTelegramMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminUnlinkUserTelegram>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminUnlinkUserTelegram>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["adminUnlinkUserTelegram"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminUnlinkUserTelegram>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return adminUnlinkUserTelegram(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminUnlinkUserTelegramMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminUnlinkUserTelegram>>
+>;
+
+export type AdminUnlinkUserTelegramMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Отвязать Telegram от аккаунта пользователя
+ */
+export const useAdminUnlinkUserTelegram = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminUnlinkUserTelegram>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminUnlinkUserTelegram>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getAdminUnlinkUserTelegramMutationOptions(options));
 };
 
 /**
