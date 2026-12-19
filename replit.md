@@ -57,3 +57,10 @@ pnpm run typecheck                                 # тайпчек всего �
 ```
 
 Воркфлоу: `artifacts/api-server: API Server`, `artifacts/neighbor-helper: web`. Перезапускать после изменений в коде.
+
+
+## Деплой на Railway
+
+Один сервис (Dockerfile в корне): API-сервер раздаёт и `/api`, и собранный фронтенд. При старте выполняется `drizzle-kit push`.
+Переменные окружения — см. `.env.example` (`DATABASE_URL`, `SESSION_SECRET`, `PUBLIC_APP_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `RESEND_API_KEY`).
+Бот работает через webhook (`POST /api/telegram/webhook`), если заданы `PUBLIC_APP_URL` и `TELEGRAM_WEBHOOK_SECRET`; иначе — long-polling (локально/Replit).
